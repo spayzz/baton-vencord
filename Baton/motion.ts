@@ -1,6 +1,6 @@
 const CELL = 80;
 const COLUMNS = 8;
-const SIZE = 60;
+export const SIZE = 60;
 const FOLLOW_DISTANCE = 44;
 const SPEED = 155;
 const HOLD_TIME = 550;
@@ -29,44 +29,27 @@ function getRunDirection(dx: number, dy: number) {
 
 type Reaction = "mute" | "unmute" | "share-start" | "share-stop";
 
-export function startDog(readMute: () => boolean | undefined, readSharing: () => boolean | undefined, sheetUrl: string) {
-    const canvas = document.createElement("canvas");
+export interface DogLayout {
+    x: number;
+    y: number;
+    lift: number;
+    buttonHeight: number;
+}
+
+export function startDog(
+    canvas: HTMLCanvasElement,
+    readMute: () => boolean | undefined,
+    readSharing: () => boolean | undefined,
+    sheetUrl: string,
+    updateLayout: (layout: DogLayout) => void,
+    spawnHearts: (x: number, y: number) => void,
+) {
     const context = canvas.getContext("2d");
     if (!context) return;
 
-    canvas.id = "baton-dog";
-    canvas.setAttribute("aria-hidden", "true");
-    Object.assign(canvas.style, {
-        position: "fixed",
-        top: "0",
-        left: "0",
-        width: SIZE + "px",
-        height: SIZE + "px",
-        pointerEvents: "none",
-        zIndex: "2147483647",
-    });
     const density = Math.min(window.devicePixelRatio || 1, 2);
     canvas.width = canvas.height = Math.round(SIZE * density);
     context.scale(canvas.width / SIZE, canvas.height / SIZE);
-
-    const petButton = document.createElement("button");
-    petButton.type = "button";
-    petButton.setAttribute("aria-label", "Погладить Батона");
-    Object.assign(petButton.style, {
-        position: "fixed",
-        top: "0",
-        left: "0",
-        width: "46px",
-        height: "43px",
-        padding: "0",
-        border: "0",
-        borderRadius: "50%",
-        background: "transparent",
-        cursor: "pointer",
-        touchAction: "none",
-        zIndex: canvas.style.zIndex,
-    });
-    document.body.append(canvas, petButton);
 
     const sheet = new Image();
     sheet.src = sheetUrl;
@@ -85,7 +68,7 @@ export function startDog(readMute: () => boolean | undefined, readSharing: () =>
     let happyUntil = 0;
     let previousTime = stoppedAt;
     let animation = 0;
-    const hearts = new Set<HTMLElement>();
+    let layout: DogLayout | undefined;
 
     function movePointer(event: PointerEvent) {
         pointer = { x: event.clientX, y: event.clientY };
@@ -96,37 +79,9 @@ export function startDog(readMute: () => boolean | undefined, readSharing: () =>
         press = undefined;
     }
 
-    function spawnHearts() {
-        for (const [offset, size, drift] of [[-9, 13, -17], [0, 21, 2], [9, 15, 16]]) {
-            const heart = document.createElement("span");
-            heart.textContent = "♥";
-            heart.setAttribute("aria-hidden", "true");
-            Object.assign(heart.style, {
-                position: "fixed",
-                left: (x + offset) + "px",
-                top: (y - 13) + "px",
-                color: "#ff759e",
-                font: size + "px/1 sans-serif",
-                pointerEvents: "none",
-                zIndex: canvas.style.zIndex,
-            });
-            document.body.append(heart);
-            hearts.add(heart);
-            const flight = heart.animate([
-                { transform: "translate(-50%, 0) scale(.5)", opacity: 0.65 },
-                { transform: "translate(" + drift / 2 + "px, -15px) scale(1.1)", opacity: 1, offset: 0.3 },
-                { transform: "translate(" + drift + "px, -53px) scale(.83)", opacity: 0 },
-            ], { duration: 740 + size * 5, easing: "ease-out" });
-            flight.onfinish = () => {
-                hearts.delete(heart);
-                heart.remove();
-            };
-        }
-    }
-
     function tapDog() {
         const now = performance.now();
-        spawnHearts();
+        spawnHearts(x, y);
         if (now < restUntil) {
             restUntil = now + PET_REST;
             return;
@@ -140,18 +95,13 @@ export function startDog(readMute: () => boolean | undefined, readSharing: () =>
         }
     }
 
-    function holdDog(event: PointerEvent) {
-        if (event.button !== 0 || press) return;
-        press = { id: event.pointerId, at: performance.now(), rested: false };
-        petButton.setPointerCapture(event.pointerId);
+    function holdDog(id: number) {
+        if (press) return;
+        press = { id, at: performance.now(), rested: false };
     }
 
-    function releaseDog(event: PointerEvent) {
-        if (press?.id === event.pointerId) press = undefined;
-    }
-
-    function disablePetMenu(event: MouseEvent) {
-        event.preventDefault();
+    function releaseDog(id: number) {
+        if (press?.id === id) press = undefined;
     }
 
     function paint(frame: number, lift: number, stretch: number, mirror: boolean, tear: number) {
@@ -202,7 +152,7 @@ export function startDog(readMute: () => boolean | undefined, readSharing: () =>
             if (!press.rested) {
                 press.rested = true;
                 taps = [];
-                spawnHearts();
+                spawnHearts(x, y);
             }
             restUntil = now + PET_REST;
         }
@@ -228,7 +178,6 @@ export function startDog(readMute: () => boolean | undefined, readSharing: () =>
         const marginY = Math.min(SIZE / 2, innerHeight / 2);
         x = Math.max(marginX, Math.min(innerWidth - marginX, x));
         y = Math.max(marginY, Math.min(innerHeight - marginY, y));
-        canvas.style.transform = "translate(" + (x - SIZE / 2) + "px, " + (y - SIZE / 2) + "px)";
         let pose = 6;
         let lift = 0;
         let stretch = 1;
@@ -273,8 +222,10 @@ export function startDog(readMute: () => boolean | undefined, readSharing: () =>
             pose = IDLE[Math.floor(idle / 275) % IDLE.length];
         }
         const buttonHeight = pose === 7 || pose >= 54 ? 30 : 43;
-        petButton.style.height = buttonHeight + "px";
-        petButton.style.transform = "translate(" + (x - 23) + "px, " + (y + 25 - buttonHeight - lift) + "px)";
+        if (!layout || layout.x !== x || layout.y !== y || layout.lift !== lift || layout.buttonHeight !== buttonHeight) {
+            layout = { x, y, lift, buttonHeight };
+            updateLayout(layout);
+        }
         paint(pose, lift, stretch, mirror, tear);
         animation = requestAnimationFrame(tick);
     }
@@ -282,24 +233,20 @@ export function startDog(readMute: () => boolean | undefined, readSharing: () =>
     window.addEventListener("pointermove", movePointer, { passive: true });
     document.documentElement.addEventListener("pointerleave", forgetPointer);
     window.addEventListener("blur", forgetPointer);
-    petButton.addEventListener("click", tapDog);
-    petButton.addEventListener("pointerdown", holdDog);
-    petButton.addEventListener("pointerup", releaseDog);
-    petButton.addEventListener("pointercancel", releaseDog);
-    petButton.addEventListener("lostpointercapture", releaseDog);
-    petButton.addEventListener("contextmenu", disablePetMenu);
     animation = requestAnimationFrame(tick);
-    return () => {
-        cancelAnimationFrame(animation);
-        window.removeEventListener("pointermove", movePointer);
-        document.documentElement.removeEventListener("pointerleave", forgetPointer);
-        window.removeEventListener("blur", forgetPointer);
-        canvas.remove();
-        petButton.remove();
-        for (const heart of hearts) heart.remove();
-        hearts.clear();
+    return {
+        tapDog,
+        holdDog,
+        releaseDog,
+        stop() {
+            cancelAnimationFrame(animation);
+            window.removeEventListener("pointermove", movePointer);
+            document.documentElement.removeEventListener("pointerleave", forgetPointer);
+            window.removeEventListener("blur", forgetPointer);
+        }
     };
 }
+
 
 export function getDogMute(store?: { isSelfMute?(): boolean; getSelfMute?(): boolean }) {
     return store?.isSelfMute?.() ?? store?.getSelfMute?.();

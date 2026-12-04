@@ -1,0 +1,49 @@
+.vc-baton-canvas,
+.vc-baton-pet,
+.vc-baton-heart {
+    position: fixed;
+    top: 0;
+    left: 0;
+    z-index: 2147483647;
+}
+
+.vc-baton-canvas {
+    width: 60px;
+    height: 60px;
+    pointer-events: none;
+}
+
+.vc-baton-pet {
+    width: 46px;
+    padding: 0;
+    border: 0;
+    border-radius: 50%;
+    background: transparent;
+    cursor: pointer;
+    touch-action: none;
+}
+
+.vc-baton-heart {
+    pointer-events: none;
+    color: #ff759e;
+    font-family: sans-serif;
+    line-height: 1;
+    animation: vc-baton-heart-flight ease-out both;
+}
+
+@keyframes vc-baton-heart-flight {
+    0% {
+        transform: translate(-50%, 0) scale(.5);
+        opacity: 0.65;
+    }
+
+    30% {
+        transform: translate(calc(var(--vc-baton-drift) / 2), -15px) scale(1.1);
+        opacity: 1;
+    }
+
+    100% {
+        transform: translate(var(--vc-baton-drift), -53px) scale(.83);
+        opacity: 0;
+    }
+}

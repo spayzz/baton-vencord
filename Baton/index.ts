@@ -1,28 +1,24 @@
-import definePlugin from "@utils/types";
-import { ApplicationStreamingStore, MediaEngineStore } from "@webpack/common";
+import "./style.css";
 
-import { getDogMute, getDogSharing, startDog } from "./motion";
-import { spriteSheet } from "./spriteSheet";
+import { addServerListElement, removeServerListElement, ServerListRenderPosition } from "@api/ServerList";
+import definePlugin, { StartAt } from "@utils/types";
 
-let stopBaton: (() => void) | undefined;
+import { Baton } from "./Baton";
 
 export default definePlugin({
     name: "Baton",
     description: "Батон бегает за курсором, реагирует на микрофон и демонстрацию экрана и любит, когда его гладят.",
     authors: [{ name: "Baton", id: 0n }],
     tags: ["Fun", "Appearance"],
+    dependencies: ["ServerListAPI"],
+    requiresRestart: true,
+    startAt: StartAt.Init,
 
     start() {
-        stopBaton?.();
-        stopBaton = startDog(
-            () => getDogMute(MediaEngineStore),
-            () => getDogSharing(ApplicationStreamingStore, MediaEngineStore),
-            spriteSheet,
-        );
+        addServerListElement(ServerListRenderPosition.Above, Baton);
     },
 
     stop() {
-        stopBaton?.();
-        stopBaton = undefined;
+        removeServerListElement(ServerListRenderPosition.Above, Baton);
     },
 });
