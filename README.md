@@ -8,11 +8,11 @@
 2. Скопируй папку `Baton` в `src/userplugins` исходников Vencord.
 3. В корне исходников Vencord выполни `pnpm install --frozen-lockfile`, затем `pnpm build`.
 4. Полностью закрой Discord и выполни `pnpm inject`. В установщике выбери свой Discord.
-5. Открой Discord и включи **Baton** в разделе **Vencord → Plugins**. Если хочешь видеть одного питомца, выключи **oneko**.
+5. Открой Discord и включи **Baton** в разделе **Vencord → Plugins**. Если хочешь видеть одного питомца, выключи **oneko**. Перезапусти Discord, когда Vencord предложит.
 
 Для сборки нужны Git, Node.js 22 или новее и pnpm. [Установка Vencord из исходников](https://docs.vencord.dev/installing/) · [Пользовательские плагины Vencord](https://docs.vencord.dev/installing/custom-plugins/)
 
-Спрайты хранятся в плагине. Для анимаций плагин считывает локальные состояния микрофона и демонстрации из Discord.
+Спрайты хранятся в плагине. React отображает собаку и сердечки через API Vencord. Для реакций плагин считывает локальные состояния микрофона и демонстрации из Discord.
 
 ## Изображения и разработка
 
